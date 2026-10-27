@@ -79,7 +79,7 @@ func (p *parser) next() {
 	p.currentToken = &p.currentStatement.tokens[p.tokenIndex]
 }
 
-func (p *parser) expect(ttype tokenType) *token {
+func (p *parser) expect(ttype tokenType) *token { //TODO should we expect also with value?
 	if p.currentToken.tokenType != ttype {
 		lineNumber := fmt.Sprintf("Line %d: ", p.currentStatement.lineNumber)
 		offset := len(lineNumber)
@@ -104,10 +104,10 @@ func (p *parser) handleFuncDeclaration() {
 
 	args := []variable{}
 
-	//ptr receiver
-	p.expect(tokenBracket)
+	//todo handle ptr receiver
+	p.expect(tokenParenOpen)
 	for {
-		if p.currentToken.tokenType == tokenBracket {
+		if p.currentToken.tokenType == tokenParenClose {
 			break
 		}
 		if p.currentToken.tokenType == tokenComma || p.currentToken.tokenType == tokenNewLine {
@@ -119,7 +119,7 @@ func (p *parser) handleFuncDeclaration() {
 		//TODO proper typing, just stringify now
 		varType := ""
 		for {
-			if p.currentToken.tokenType == tokenComma || p.currentToken.tokenType == tokenBracket {
+			if p.currentToken.tokenType == tokenComma || p.currentToken.tokenType == tokenParenClose {
 				break
 			}
 
@@ -128,6 +128,8 @@ func (p *parser) handleFuncDeclaration() {
 		}
 		args = append(args, variable{name: varName, vtype: varType})
 	}
+
+	//TODO handle return type
 
 	p.functions[fName] = function{name: fName, args: args}
 }

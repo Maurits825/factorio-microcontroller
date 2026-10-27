@@ -23,16 +23,21 @@ func main() {
 	statements := runLexer(reader)
 	// printStatements(statements)
 	functions := runParser(statements)
-	println("Functions:")
-	println(functions)
+	printFunctions(functions)
 }
 
 func printStatements(statements []statement) {
-
 	for _, s := range statements {
 		fmt.Printf("\nLine %d\n", s.lineNumber)
 		fmt.Printf("Raw: %q\n", s.rawLine)
 		fmt.Print("Tokens: ")
 		printTokens(s.tokens)
+	}
+}
+
+func printFunctions(functions map[string]function) {
+	println("Functions:")
+	for fName, f := range functions {
+		fmt.Printf("%s, args: %d\n", fName, len(f.args))
 	}
 }

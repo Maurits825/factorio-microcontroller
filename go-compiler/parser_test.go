@@ -9,11 +9,11 @@ func createFuncToken(name string, args []variable) []token {
 	start := []token{
 		{tokenType: tokenFunc},
 		{tokenType: tokenIdentifier, value: name},
-		{tokenType: tokenBracket, value: "("},
+		{tokenType: tokenParenOpen, value: "("},
 	}
 	end := []token{
-		{tokenType: tokenBracket, value: ")"},
-		{tokenType: tokenBracket, value: "{"},
+		{tokenType: tokenParenClose, value: ")"},
+		{tokenType: tokenBraceOpen, value: "{"},
 		{tokenType: tokenNewLine, value: "\n"},
 	}
 

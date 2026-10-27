@@ -27,7 +27,6 @@ const (
 	tokenIntLiteral
 	tokenStrLiteral
 	tokenNewLine
-	tokenBracket
 	tokenDefine
 	tokenOperator
 	tokenLogicalOperator
@@ -36,6 +35,13 @@ const (
 	tokenColon
 	tokenPeriod
 	tokenAmpersand
+
+	tokenParenOpen
+	tokenParenClose
+	tokenBraceOpen
+	tokenBraceClose
+	tokenSqBraceOpen
+	tokenSqBraceClose
 
 	tokenIf
 	tokenElse
@@ -48,12 +54,18 @@ const (
 )
 
 var tokenTypeName = map[tokenType]string{
-	tokenUnknown:            "Unknown",
-	tokenIdentifier:         "Identifier",
-	tokenIntLiteral:         "Int literal",
-	tokenStrLiteral:         "Str literal",
-	tokenNewLine:            "New line",
-	tokenBracket:            "Bracket",
+	tokenUnknown:    "Unknown",
+	tokenIdentifier: "Identifier",
+	tokenIntLiteral: "Int literal",
+	tokenStrLiteral: "Str literal",
+	tokenNewLine:    "New line",
+
+	tokenParenOpen:          "Paren open",
+	tokenParenClose:         "Paren close",
+	tokenBraceOpen:          "Brace open",
+	tokenBraceClose:         "Brace close",
+	tokenSqBraceOpen:        "Sq brace open",
+	tokenSqBraceClose:       "Sq brace close",
 	tokenDefine:             "Define",
 	tokenOperator:           "Operator",
 	tokenComma:              "Comma",
@@ -205,12 +217,32 @@ var singleCharMatchers = []stringMatcher{
 		tokenType: tokenAmpersand,
 	},
 	{
+		condition: isString("("),
+		tokenType: tokenParenOpen,
+	},
+	{
+		condition: isString(")"),
+		tokenType: tokenParenClose,
+	},
+	{
+		condition: isString("{"),
+		tokenType: tokenBraceOpen,
+	},
+	{
+		condition: isString("}"),
+		tokenType: tokenBraceClose,
+	},
+	{
+		condition: isString("["),
+		tokenType: tokenSqBraceOpen,
+	},
+	{
+		condition: isString("]"),
+		tokenType: tokenSqBraceClose,
+	},
+	{
 		condition: isAnyString([]string{"+", "-", "*", "/", "=", "!"}),
 		tokenType: tokenOperator,
-	},
-	{ // TODO maybe split this to bracket and scope, or token for each?
-		condition: isAnyString([]string{"(", ")", "{", "}", "[", "]"}),
-		tokenType: tokenBracket,
 	},
 	{
 		condition: isAnyString([]string{">", "<"}),
