@@ -51,6 +51,7 @@ const (
 	tokenPackage
 	tokenSwitch
 	tokenCase
+	tokenFor
 )
 
 var tokenTypeName = map[tokenType]string{
@@ -83,6 +84,7 @@ var tokenTypeName = map[tokenType]string{
 	tokenPackage: "Package",
 	tokenSwitch:  "Switch",
 	tokenCase:    "Case",
+	tokenFor:     "For",
 }
 
 var reseverdIdentifiers = map[string]tokenType{
@@ -94,6 +96,7 @@ var reseverdIdentifiers = map[string]tokenType{
 	"package": tokenPackage,
 	"switch":  tokenSwitch,
 	"case":    tokenCase,
+	"for":     tokenCase,
 }
 
 type statement struct {
@@ -278,7 +281,6 @@ func (l *lexer) proccessChar(c1 string) {
 		//TODO maybe can have a more generic way for this? like a dict or something, at least for the basic comma,colon,ops...
 		if c1 == "\n" {
 			l.lineNumber += 1
-			l.column = 0
 			if len(l.currentStatement.tokens) > 0 {
 				l.addToken(tokenNewLine, c1)
 				l.statements = append(l.statements, statement{tokens: []token{}, lineNumber: l.lineNumber})
@@ -287,6 +289,7 @@ func (l *lexer) proccessChar(c1 string) {
 				l.currentStatement.lineNumber = l.lineNumber
 				l.currentStatement.rawLine = ""
 			}
+			l.column = 0
 		} else if c1 == "/" && c2 == "/" {
 			l.state = lexerStateComment
 		} else if unicode.IsNumber(rune(c1[0])) {

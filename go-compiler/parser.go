@@ -22,8 +22,9 @@ type variable struct {
 }
 
 type function struct {
-	name string
-	args []variable
+	name       string
+	args       []variable
+	statements []statement
 }
 
 func initParser(statements []statement) *parser {
@@ -40,12 +41,19 @@ func runParser(statements []statement) map[string]function {
 
 	p := initParser(statements)
 
+	fns := p.parseFuncDeclarations()
+
+	return fns
+}
+
+func (p *parser) parseFuncDeclarations() map[string]function {
 	for p.peek() != nil {
 		switch p.currentToken.tokenType {
 		case tokenFunc:
 			p.handleFuncDeclaration()
+		//TODO we also handle the "static" scope here?
 		default:
-			p.next() //TODO
+			p.next()
 		}
 	}
 
@@ -85,8 +93,8 @@ func (p *parser) expect(ttype tokenType) *token { //TODO should we expect also w
 		offset := len(lineNumber)
 		tokenIndicator := strings.Repeat(" ", offset+p.currentToken.column)
 		tokenIndicator += "v"
-		err := fmt.Sprintf("Error: expected %v, got %v\n%s\n%s%q",
-			tokenTypeName[ttype], tokenTypeName[p.currentToken.tokenType],
+		err := fmt.Sprintf("expected %v, got %v('%v')\n%s\n%s%q",
+			tokenTypeName[ttype], tokenTypeName[p.currentToken.tokenType], p.currentToken.value,
 			tokenIndicator,
 			lineNumber,
 			p.currentStatement.rawLine)
@@ -98,6 +106,7 @@ func (p *parser) expect(ttype tokenType) *token { //TODO should we expect also w
 	return t
 }
 
+// TODO clean this function up a bit?
 func (p *parser) handleFuncDeclaration() {
 	p.expect(tokenFunc)
 	fName := p.expect(tokenIdentifier).value
@@ -128,8 +137,41 @@ func (p *parser) handleFuncDeclaration() {
 		}
 		args = append(args, variable{name: varName, vtype: varType})
 	}
+	p.expect(tokenParenClose)
 
 	//TODO handle return type
 
-	p.functions[fName] = function{name: fName, args: args}
+	p.expect(tokenBraceOpen)
+	p.expect(tokenNewLine)
+	statements := []statement{}
+	//eat tokens until end bracket, keep track of open/close
+	bracketLevel := 1
+	for p.peek() != nil {
+		if bracketLevel == 0 {
+			break
+		}
+
+		switch p.currentToken.tokenType {
+		case tokenBraceOpen:
+			bracketLevel++
+		case tokenBraceClose:
+			bracketLevel--
+		case tokenNewLine:
+			statements = append(statements, *p.currentStatement) //TODO mem perf of this
+		}
+		p.next()
+	}
+	p.expect(tokenNewLine)
+	p.functions[fName] = function{name: fName, args: args, statements: statements}
+}
+
+func (p *parser) handleForLoop() {
+	p.expect(tokenFor)
+	// loopVarName := p.expect(tokenIdentifier).value
+
+	//TODO simple for now
+	p.expect(tokenDefine)
+	p.expect(tokenRange)
+
+	//TODO can be int literal or identifier or expression...
 }

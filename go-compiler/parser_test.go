@@ -15,6 +15,8 @@ func createFuncToken(name string, args []variable) []token {
 		{tokenType: tokenParenClose, value: ")"},
 		{tokenType: tokenBraceOpen, value: "{"},
 		{tokenType: tokenNewLine, value: "\n"},
+		{tokenType: tokenBraceClose, value: "}"},
+		{tokenType: tokenNewLine, value: "\n"},
 	}
 
 	argsTokens := make([]token, 0, 2*len(args))
