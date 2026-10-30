@@ -41,9 +41,13 @@ func runParser(statements []statement) map[string]function {
 
 	p := initParser(statements)
 
-	fns := p.parseFuncDeclarations()
+	funcs := p.parseFuncDeclarations()
 
-	return fns
+	//TODO now we start parsing each statment per function
+	//goal is to output a list of "parsed" statement with some info for each instuction
+	p.parseFunctions(funcs)
+
+	return funcs
 }
 
 func (p *parser) parseFuncDeclarations() map[string]function {
@@ -144,7 +148,8 @@ func (p *parser) handleFuncDeclaration() {
 	p.expect(tokenBraceOpen)
 	p.expect(tokenNewLine)
 	statements := []statement{}
-	//eat tokens until end bracket, keep track of open/close
+
+	//TODO check return syntax at end? missing ret, ret with no type, wrong ret type
 	bracketLevel := 1
 	for p.peek() != nil {
 		if bracketLevel == 0 {
@@ -165,7 +170,27 @@ func (p *parser) handleFuncDeclaration() {
 	p.functions[fName] = function{name: fName, args: args, statements: statements}
 }
 
+func (p *parser) parseFunctions(functions map[string]function) {
+	for _, f := range functions {
+		p := initParser(f.statements)
+
+		//TODO for/if and stuff are always first token of statement -> just check that?
+		//Then we just run ast?
+		for p.peek() != nil {
+			switch p.currentToken.tokenType {
+			case tokenFor:
+				p.handleForLoop()
+			case tokenIf:
+				//TODO
+			default:
+				//todo run ast?
+			}
+		}
+	}
+}
+
 func (p *parser) handleForLoop() {
+
 	p.expect(tokenFor)
 	// loopVarName := p.expect(tokenIdentifier).value
 
@@ -174,4 +199,6 @@ func (p *parser) handleForLoop() {
 	p.expect(tokenRange)
 
 	//TODO can be int literal or identifier or expression...
+	//we need a generic way to handle loop info
+	//exp for init, cond and post
 }
