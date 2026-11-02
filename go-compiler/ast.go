@@ -1,5 +1,7 @@
 package main
 
+import "fmt"
+
 type node struct {
 	operator *token
 	operands []*node
@@ -61,6 +63,7 @@ func createAst(p *parser, stopToken tokenType) node { //TODO this vs fn receiver
 		case tokenIdentifier:
 			if f, exists := p.functions[p.currentToken.value]; exists {
 				//TODO assume proper syntax
+				p.currentToken.tokenType = tokenIdentifierFn
 				operators.push(*p.currentToken)
 				argsCount := len(f.args)
 
@@ -77,8 +80,12 @@ func createAst(p *parser, stopToken tokenType) node { //TODO this vs fn receiver
 
 				createNode(&operands, &operators, argsCount)
 				continue
+			} else if _, exists := p.variables[p.currentToken.value]; exists {
+				p.currentToken.tokenType = tokenIdentifierVar
+				operands.push(node{t: p.currentToken})
+			} else {
+				p.panicToken(fmt.Sprintf("undefined identifier %q", p.currentToken.value))
 			}
-			//TODO variable identifier
 		case tokenOperator:
 			if precedence[p.currentToken.value] > precedence[operators.peek().value] {
 				operators.push(*p.currentToken)

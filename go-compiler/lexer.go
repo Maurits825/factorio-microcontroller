@@ -24,6 +24,9 @@ type tokenType int
 const (
 	tokenUnknown tokenType = iota
 	tokenIdentifier
+	tokenIdentifierFn
+	tokenIdentifierVar
+
 	tokenIntLiteral
 	tokenStrLiteral
 	tokenNewLine
@@ -55,11 +58,13 @@ const (
 )
 
 var tokenTypeName = map[tokenType]string{
-	tokenUnknown:    "Unknown",
-	tokenIdentifier: "Identifier",
-	tokenIntLiteral: "Int literal",
-	tokenStrLiteral: "Str literal",
-	tokenNewLine:    "New line",
+	tokenUnknown:       "Unknown",
+	tokenIdentifier:    "Identifier",
+	tokenIdentifierFn:  "Function",
+	tokenIdentifierVar: "Variable",
+	tokenIntLiteral:    "Int literal",
+	tokenStrLiteral:    "Str literal",
+	tokenNewLine:       "New line",
 
 	tokenParenOpen:          "Paren open",
 	tokenParenClose:         "Paren close",

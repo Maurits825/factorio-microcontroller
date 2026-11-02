@@ -14,6 +14,7 @@ type parser struct {
 	currentToken     *token
 
 	functions map[string]function
+	variables map[string]variable
 }
 
 type variable struct {
@@ -33,6 +34,7 @@ func initParser(statements []statement) *parser {
 		currentStatement: &statements[0],
 		currentToken:     &statements[0].tokens[0],
 		functions:        make(map[string]function),
+		variables:        make(map[string]variable),
 	}
 }
 
@@ -91,18 +93,27 @@ func (p *parser) next() {
 	p.currentToken = &p.currentStatement.tokens[p.tokenIndex]
 }
 
+func (p *parser) formatErrorToken() string {
+	lineNumber := fmt.Sprintf("Line %d: ", p.currentStatement.lineNumber)
+	offset := len(lineNumber)
+	tokenIndicator := strings.Repeat(" ", offset+p.currentToken.column)
+	tokenIndicator += "v"
+	err := fmt.Sprintf("%s\n%s%q",
+		tokenIndicator,
+		lineNumber,
+		p.currentStatement.rawLine)
+	return err
+}
+
+func (p *parser) panicToken(msg string) {
+	err := fmt.Sprintf("%s\n%s", msg, p.formatErrorToken())
+	panic(err)
+}
+
 func (p *parser) expect(ttype tokenType) *token { //TODO should we expect also with value?
 	if p.currentToken.tokenType != ttype {
-		lineNumber := fmt.Sprintf("Line %d: ", p.currentStatement.lineNumber)
-		offset := len(lineNumber)
-		tokenIndicator := strings.Repeat(" ", offset+p.currentToken.column)
-		tokenIndicator += "v"
-		err := fmt.Sprintf("expected %v, got %v('%v')\n%s\n%s%q",
-			tokenTypeName[ttype], tokenTypeName[p.currentToken.tokenType], p.currentToken.value,
-			tokenIndicator,
-			lineNumber,
-			p.currentStatement.rawLine)
-		panic(err)
+		err := fmt.Sprintf("expected %v, got %v('%v')", tokenTypeName[ttype], tokenTypeName[p.currentToken.tokenType], p.currentToken.value)
+		p.panicToken(err)
 	}
 
 	t := p.currentToken

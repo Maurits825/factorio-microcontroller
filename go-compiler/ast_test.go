@@ -12,19 +12,24 @@ type functionMock struct {
 }
 
 // todo maybe move to ast
-func parseNode(node node, fnMocks map[string]functionMock) int {
+func parseNode(node node, fnMocks map[string]functionMock, varMocks map[string]int) int {
 	operands := []int{}
 	if node.t != nil {
+		if node.t.tokenType == tokenIdentifierVar {
+			if value, exists := varMocks[node.t.value]; exists {
+				return value
+			}
+		}
 		op, _ := strconv.Atoi(node.t.value)
 		return op
 	} else {
 		for i := range node.operands {
-			op := parseNode(*node.operands[i], fnMocks)
+			op := parseNode(*node.operands[i], fnMocks, varMocks)
 			operands = append(operands, op)
 		}
 	}
 
-	if node.operator.tokenType == tokenIdentifier {
+	if node.operator.tokenType == tokenIdentifierFn {
 		if fnMock, exists := fnMocks[node.operator.value]; exists {
 			r := fnMock.mock(operands...)
 			return r
@@ -62,9 +67,9 @@ func setupAst(exp string) node {
 	return n
 }
 
-func checkExprString(t *testing.T, exp string, expected int, fnMocks map[string]functionMock) {
+func checkExprString(t *testing.T, exp string, expected int, fnMocks map[string]functionMock, varMocks map[string]int) {
 	n := setupAst(exp)
-	r := parseNode(n, fnMocks)
+	r := parseNode(n, fnMocks, varMocks)
 
 	if r != expected {
 		t.Errorf("FAIL: expected %v, got %v %q", expected, r, exp)
@@ -140,7 +145,7 @@ func TestAstBasicOps(t *testing.T) {
 	}
 
 	for _, params := range testParams {
-		checkExprString(t, params.exp, params.r, map[string]functionMock{})
+		checkExprString(t, params.exp, params.r, map[string]functionMock{}, map[string]int{})
 	}
 }
 func TestAstFunc(t *testing.T) {
@@ -168,7 +173,39 @@ func TestAstFunc(t *testing.T) {
 		fnMocks := setupFnMocks(p)
 
 		n := createAst(p, tokenNewLine)
-		r := parseNode(n, fnMocks)
+		r := parseNode(n, fnMocks, map[string]int{})
+
+		if r != params.r {
+			t.Errorf("FAIL: expected %v, got %v %q", params.r, r, params.exp)
+		}
+	}
+}
+
+func TestAstVar(t *testing.T) {
+	testParams := []struct {
+		exp string
+		r   int
+	}{
+		{"5+i\n", 8},
+		{"x\n", 4},
+		{"1+i+x+2\n", 10},
+		{"i*x\n", 12},
+	}
+
+	for _, params := range testParams {
+		statements := lexerString(params.exp)
+		p := initParser(statements)
+
+		varMocks := map[string]int{
+			"i": 3,
+			"x": 4,
+		}
+		for name := range varMocks {
+			p.variables[name] = variable{name: name, vtype: "int"}
+		}
+
+		n := createAst(p, tokenNewLine)
+		r := parseNode(n, map[string]functionMock{}, varMocks)
 
 		if r != params.r {
 			t.Errorf("FAIL: expected %v, got %v %q", params.r, r, params.exp)
