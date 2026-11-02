@@ -35,51 +35,94 @@ var precedence = map[string]int{
 	"/":             2,
 }
 
-// TODO review this...
-func createNode(operands *stack[node], operators *stack[token]) {
-	op := operators.pop()
-	op2 := operands.pop()
-	node := node{operator: &op, operands: []*node{&op2}}
-	if op.tokenType == tokenOperator {
-		op1 := operands.pop()
-		node.operands = append(node.operands, &op1)
+// TODO review this... this needs a operand count?
+func createNode(operands *stack[node], operators *stack[token], operandCount int) {
+	operator := operators.pop()
+	nodes := make([]*node, operandCount)
+	for i := range operandCount {
+		op := operands.pop()
+		nodes[operandCount-i-1] = &op
 	}
 
-	operands.push(node)
+	n := node{operator: &operator, operands: nodes}
+	operands.push(n)
 }
 
 // TODO handle unary op???
-func createAst(p *parser) node { //TODO this vs fn receiver?
+func createAst(p *parser, stopToken tokenType) node { //TODO this vs fn receiver?
 	operators := stack[token]{emptyToken}
 	operands := stack[node]{}
+	parenLevel := 0
 
 	for {
 		switch p.currentToken.tokenType {
 		case tokenIntLiteral:
 			operands.push(node{t: p.currentToken})
+		case tokenIdentifier:
+			if f, exists := p.functions[p.currentToken.value]; exists {
+				//TODO assume proper syntax
+				operators.push(*p.currentToken)
+				argsCount := len(f.args)
+
+				p.next()
+				p.expect(tokenParenOpen)
+				for range argsCount - 1 {
+					n := createAst(p, tokenComma)
+					p.expect(tokenComma)
+					operands.push(n)
+				}
+				n := createAst(p, tokenParenClose)
+				p.expect(tokenParenClose)
+				operands.push(n)
+
+				createNode(&operands, &operators, argsCount)
+				continue
+			}
+			//TODO variable identifier
 		case tokenOperator:
 			if precedence[p.currentToken.value] > precedence[operators.peek().value] {
 				operators.push(*p.currentToken)
 			} else {
 				for precedence[p.currentToken.value] <= precedence[operators.peek().value] {
-					createNode(&operands, &operators)
+					createNode(&operands, &operators, 2) //assume two
 				}
 				operators.push(*p.currentToken)
 			}
 		case tokenParenOpen:
 			operators.push(emptyToken)
+			parenLevel++
 		case tokenParenClose:
 			for operators.peek().value != emptyPrecedence {
-				createNode(&operands, &operators)
+				createNode(&operands, &operators, 2) //TODO unary ops?
 			}
 			operators.pop()
+			parenLevel--
+		case tokenComma:
+			//TODO?
 		}
 
 		//TODO othercases to break if exp is in middle of if/for/fn args...
 		if p.peek() == nil {
 			break
 		}
+
+		//TODO scuffed... we check twice
+		if p.currentToken.tokenType == stopToken {
+			if !(stopToken == tokenParenClose && parenLevel > 0) {
+				// p.next()
+				// continue
+				break
+			}
+			// break
+		}
 		p.next()
+		//TODO stopToken might have to be a list? -> make it a fn() bool type or something
+		if p.currentToken.tokenType == stopToken {
+			if stopToken == tokenParenClose && parenLevel > 0 {
+				continue
+			}
+			break
+		}
 	}
 
 	for len(operators) > 0 {
@@ -87,7 +130,7 @@ func createAst(p *parser) node { //TODO this vs fn receiver?
 			operators.pop()
 			continue
 		}
-		createNode(&operands, &operators)
+		createNode(&operands, &operators, 2) //TODO??? 2??
 	}
 
 	return operands[0]

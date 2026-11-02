@@ -7,22 +7,33 @@ import (
 	"testing"
 )
 
+type functionMock struct {
+	mock func(...int) int
+}
+
 // todo maybe move to ast
-func parseNode(node node) int {
+func parseNode(node node, fnMocks map[string]functionMock) int {
 	operands := []int{}
 	if node.t != nil {
 		op, _ := strconv.Atoi(node.t.value)
 		return op
 	} else {
 		for i := range node.operands {
-			op := parseNode(*node.operands[i])
+			op := parseNode(*node.operands[i], fnMocks)
 			operands = append(operands, op)
 		}
 	}
 
+	if node.operator.tokenType == tokenIdentifier {
+		if fnMock, exists := fnMocks[node.operator.value]; exists {
+			r := fnMock.mock(operands...)
+			return r
+		}
+	}
+
 	//todo assume two operands
-	op1 := operands[1]
-	op2 := operands[0]
+	op1 := operands[0]
+	op2 := operands[1]
 	switch node.operator.value {
 	case "+":
 		return op1 + op2
@@ -37,21 +48,72 @@ func parseNode(node node) int {
 	return 0
 }
 
-func checkExprString(t *testing.T, exp string, expected int) {
+func lexerString(exp string) []statement {
 	reader := bufio.NewReader(strings.NewReader(exp))
 	statements := runLexer(reader)
+	return statements
+}
+
+func setupAst(exp string) node {
+	statements := lexerString(exp)
 	p := initParser(statements)
 
-	n := createAst(p)
+	n := createAst(p, tokenNewLine)
+	return n
+}
 
-	r := parseNode(n)
+func checkExprString(t *testing.T, exp string, expected int, fnMocks map[string]functionMock) {
+	n := setupAst(exp)
+	r := parseNode(n, fnMocks)
 
 	if r != expected {
 		t.Errorf("FAIL: expected %v, got %v %q", expected, r, exp)
 	}
 }
 
-func TestAst(t *testing.T) {
+func setupFnMocks(p *parser) map[string]functionMock {
+	sumValuesFnName := "sumValues"
+	p.functions[sumValuesFnName] = function{
+		name: sumValuesFnName,
+		args: []variable{
+			{"v1", "int"},
+			{"v2", "int"},
+			{"v3", "int"},
+		}}
+	multValuesFnName := "multValues"
+	p.functions[multValuesFnName] = function{
+		name: multValuesFnName,
+		args: []variable{
+			{"v1", "int"},
+			{"v2", "int"},
+			{"v3", "int"},
+			{"v4", "int"},
+		}}
+
+	fnMocks := map[string]functionMock{
+		sumValuesFnName: {
+			mock: func(values ...int) int {
+				sum := 0
+				for i := range values {
+					sum += values[i]
+				}
+				return sum
+			},
+		},
+		multValuesFnName: {
+			mock: func(values ...int) int {
+				sum := 1
+				for i := range values {
+					sum *= values[i]
+				}
+				return sum
+			},
+		},
+	}
+
+	return fnMocks
+}
+func TestAstBasicOps(t *testing.T) {
 	testParams := []struct {
 		exp string
 		r   int
@@ -70,9 +132,46 @@ func TestAst(t *testing.T) {
 		{"3+4*2+3*2", 17},
 		{"(3+4)*(2+3)*2", 70},
 		{"((1+1)*3+4-(4/2))*(2+3)*2", 80},
+		{"((1+1)*3+4-(4/2))*(2+3)*2", 80},
+
+		{"((1+1))", 2},
+		{"(((1)+((1))))", 2},
+		{"(((1)))+1", 2},
 	}
 
 	for _, params := range testParams {
-		checkExprString(t, params.exp, params.r)
+		checkExprString(t, params.exp, params.r, map[string]functionMock{})
+	}
+}
+func TestAstFunc(t *testing.T) {
+	testParams := []struct {
+		exp string
+		r   int
+	}{
+		{"5+sumValues(1,2,3)+4\n", 15},
+		{"1+5*sumValues(1,2,3)-1\n", 30},
+		{"sumValues(1,2,3)\n", 6},
+		{"sumValues((1+2)*2,2,(3+2))\n", 13},
+		{"sumValues(1+2,2,3)\n", 8},
+		{"sumValues(1+2,2*3,8/4)\n", 11},
+
+		{"sumValues(multValues(1,2,3,4),1,1)\n", 26},
+		{"sumValues(sumValues(1,sumValues(1,1,1),1),1,sumValues(1,1,1))\n", 9},
+		{"sumValues(1,2,((3+2)))\n", 8},
+		{"sumValues(1,2,sumValues(1,2,3))\n", 9},
+		{"sumValues(1,2,((3+multValues(1,1,1,3))))\n", 9},
+	}
+
+	for _, params := range testParams {
+		statements := lexerString(params.exp)
+		p := initParser(statements)
+		fnMocks := setupFnMocks(p)
+
+		n := createAst(p, tokenNewLine)
+		r := parseNode(n, fnMocks)
+
+		if r != params.r {
+			t.Errorf("FAIL: expected %v, got %v %q", params.r, r, params.exp)
+		}
 	}
 }

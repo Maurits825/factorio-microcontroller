@@ -1,7 +1,8 @@
 package main
 
 func main() {
-	for i := range 10 {
+	val := 10
+	for i := range val + 1 {
 		writeOut1(i)
 	}
 
