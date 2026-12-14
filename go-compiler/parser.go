@@ -2,6 +2,8 @@ package main
 
 import (
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 )
 
@@ -23,9 +25,16 @@ type variable struct {
 }
 
 type function struct {
-	name       string
-	args       []variable
-	statements []statement
+	name            string
+	args            []variable
+	returnType      string
+	funcDeclaration statement
+	statements      []statement
+}
+
+type parsedNode struct {
+	n         node
+	statement *statement
 }
 
 func initParser(statements []statement) *parser {
@@ -38,18 +47,43 @@ func initParser(statements []statement) *parser {
 	}
 }
 
-func runParser(statements []statement) map[string]function {
+func runParser(statements []statement) [][]assemblyLines { //TODO encase this type maybe? with other data?
 	fmt.Println("Running parser")
 
 	p := initParser(statements)
 
 	funcs := p.parseFuncDeclarations()
 
-	//TODO now we start parsing each statment per function
-	//goal is to output a list of "parsed" statement with some info for each instuction
-	p.parseFunctions(funcs)
+	assembly := parseAndAssembleFunctions(funcs)
+	return assembly
+}
 
-	return funcs
+// TODO where to put
+func writeAssemblyToFile(fileName string, assembly [][]assemblyLines, addInfo bool) {
+	path := filepath.Join(fileName)
+	file, _ := os.Create(path)
+
+	defer file.Close()
+
+	file.WriteString("CALL main\n") //TODO surely a better place, we need this right?
+	file.WriteString("\n")
+	for i := range assembly {
+		for j := range assembly[i] {
+			if addInfo {
+				s := assembly[i][j].statement
+				l := fmt.Sprintf("Line %d: %s", s.lineNumber, strings.TrimSpace(s.rawLine))
+				file.WriteString("//" + l + "\n")
+			}
+			for l := range assembly[i][j].lines {
+				file.WriteString(assembly[i][j].lines[l] + "\n")
+			}
+			if addInfo {
+				file.WriteString("\n")
+			}
+		}
+		file.WriteString("END\n") //TODO surely a better place, hack it in here for now
+		file.WriteString("\n")
+	}
 }
 
 func (p *parser) parseFuncDeclarations() map[string]function {
@@ -101,7 +135,9 @@ func (p *parser) formatErrorToken() string {
 	err := fmt.Sprintf("%s\n%s%q",
 		tokenIndicator,
 		lineNumber,
-		p.currentStatement.rawLine)
+		// strings.TrimSpace(p.currentStatement.rawLine),
+		p.currentStatement.rawLine,
+	)
 	return err
 }
 
@@ -123,6 +159,7 @@ func (p *parser) expect(ttype tokenType) *token { //TODO should we expect also w
 
 // TODO clean this function up a bit?
 func (p *parser) handleFuncDeclaration() {
+	fnDecl := p.currentStatement
 	p.expect(tokenFunc)
 	fName := p.expect(tokenIdentifier).value
 
@@ -155,6 +192,19 @@ func (p *parser) handleFuncDeclaration() {
 	p.expect(tokenParenClose)
 
 	//TODO handle return type
+	retType := "nil"
+	if p.currentToken.tokenType == tokenIdentifier {
+		//TODO proper typing, just stringify now
+		retType = ""
+		for {
+			if p.currentToken.tokenType == tokenBraceOpen {
+				break
+			}
+
+			retType += p.currentToken.value
+			p.next()
+		}
+	}
 
 	p.expect(tokenBraceOpen)
 	p.expect(tokenNewLine)
@@ -178,38 +228,87 @@ func (p *parser) handleFuncDeclaration() {
 		p.next()
 	}
 	p.expect(tokenNewLine)
-	p.functions[fName] = function{name: fName, args: args, statements: statements}
-}
-
-func (p *parser) parseFunctions(functions map[string]function) {
-	for _, f := range functions {
-		p := initParser(f.statements)
-
-		//TODO for/if and stuff are always first token of statement -> just check that?
-		//Then we just run ast?
-		for p.peek() != nil {
-			switch p.currentToken.tokenType {
-			case tokenFor:
-				p.handleForLoop()
-			case tokenIf:
-				//TODO
-			default:
-				//todo run ast?
-			}
-		}
+	p.functions[fName] = function{
+		name: fName, args: args, statements: statements, returnType: retType, funcDeclaration: *fnDecl,
 	}
 }
 
-func (p *parser) handleForLoop() {
+func parseAndAssembleFunctions(functions map[string]function) [][]assemblyLines {
+	assembly := make([][]assemblyLines, 0)
+	for _, f := range functions {
+		parsedNodes := createParsedNodes(f, functions)
+		assemblyLines := assembleParsedNodes(parsedNodes, f)
+		assembly = append(assembly, assemblyLines)
+	}
 
-	p.expect(tokenFor)
-	// loopVarName := p.expect(tokenIdentifier).value
+	return assembly
+}
 
-	//TODO simple for now
-	p.expect(tokenDefine)
-	p.expect(tokenRange)
+func createParsedNodes(f function, fnMap map[string]function) []parsedNode {
+	parsedNodes := []parsedNode{}
 
-	//TODO can be int literal or identifier or expression...
-	//we need a generic way to handle loop info
-	//exp for init, cond and post
+	//TODO make a new parser here or not?
+	p := initParser(f.statements)
+	p.functions = fnMap
+
+	//TODO more things with input args?
+	for i := range f.args {
+		p.variables[f.args[i].name] = f.args[i]
+	}
+
+	//TODO BUG p.currentStatement is next statement, fix in appends()
+	for p.peek() != nil {
+		statement := p.currentStatement
+		switch p.currentToken.tokenType {
+		case tokenFor:
+			n := p.handleForLoop()
+			parsedNodes = append(parsedNodes, parsedNode{n: n, statement: statement})
+		case tokenIf:
+			n := node{operator: p.currentToken, operands: make([]*node, 1)}
+			p.next()
+			condN := createAst(p, tokenBraceOpen)
+			p.expect(tokenBraceOpen)
+			p.expect(tokenNewLine)
+			n.operands[0] = &condN
+			parsedNodes = append(parsedNodes, parsedNode{n: n, statement: statement})
+		case tokenBraceClose:
+			parsedNodes = append(parsedNodes, parsedNode{n: node{t: p.currentToken}, statement: statement})
+			p.next()
+			p.expect(tokenNewLine)
+		case tokenReturn:
+			n := node{operator: p.currentToken, operands: make([]*node, 1)}
+			p.next()
+			retN := createAst(p, tokenNewLine)
+			p.expect(tokenNewLine)
+			n.operands[0] = &retN
+			parsedNodes = append(parsedNodes, parsedNode{n: n, statement: statement})
+		default:
+			n := createAst(p, tokenNewLine)
+			p.expect(tokenNewLine)
+			parsedNodes = append(parsedNodes, parsedNode{n: n, statement: statement})
+		}
+	}
+
+	return parsedNodes
+}
+
+func (p *parser) handleForLoop() node {
+	f := p.expect(tokenFor)
+
+	//TODO should createAst eat the stopToken?
+	init := createAst(p, tokenSemiColon)
+	p.expect(tokenSemiColon)
+	condition := createAst(p, tokenSemiColon)
+	p.expect(tokenSemiColon)
+	post := createAst(p, tokenBraceOpen)
+	p.expect(tokenBraceOpen)
+
+	p.expect(tokenNewLine) //TODO check if this is always the case?
+
+	n := node{
+		operator: f,
+		operands: []*node{&init, &condition, &post},
+	}
+
+	return n
 }

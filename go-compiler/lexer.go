@@ -36,8 +36,10 @@ const (
 	tokenComparisonOperator
 	tokenComma
 	tokenColon
+	tokenSemiColon
 	tokenPeriod
 	tokenAmpersand
+	tokenEqual
 
 	tokenParenOpen
 	tokenParenClose
@@ -55,6 +57,8 @@ const (
 	tokenSwitch
 	tokenCase
 	tokenFor
+
+	tokenAsm //TODO token for each builtin?
 )
 
 var tokenTypeName = map[tokenType]string{
@@ -76,10 +80,12 @@ var tokenTypeName = map[tokenType]string{
 	tokenOperator:           "Operator",
 	tokenComma:              "Comma",
 	tokenColon:              "Colon",
+	tokenSemiColon:          "SemiColon",
 	tokenPeriod:             "Period",
 	tokenLogicalOperator:    "Logical op",
 	tokenComparisonOperator: "Comparison op",
 	tokenAmpersand:          "Ampersand",
+	tokenEqual:              "Equal",
 
 	tokenIf:      "If",
 	tokenElse:    "Else",
@@ -90,6 +96,8 @@ var tokenTypeName = map[tokenType]string{
 	tokenSwitch:  "Switch",
 	tokenCase:    "Case",
 	tokenFor:     "For",
+
+	tokenAsm: "ASM",
 }
 
 var reseverdIdentifiers = map[string]tokenType{
@@ -101,7 +109,9 @@ var reseverdIdentifiers = map[string]tokenType{
 	"package": tokenPackage,
 	"switch":  tokenSwitch,
 	"case":    tokenCase,
-	"for":     tokenCase,
+	"for":     tokenFor,
+
+	"asm": tokenAsm,
 }
 
 type statement struct {
@@ -221,6 +231,10 @@ var singleCharMatchers = []stringMatcher{
 		tokenType: tokenColon,
 	},
 	{
+		condition: isString(";"),
+		tokenType: tokenSemiColon,
+	},
+	{
 		condition: isString("&"),
 		tokenType: tokenAmpersand,
 	},
@@ -247,6 +261,10 @@ var singleCharMatchers = []stringMatcher{
 	{
 		condition: isString("]"),
 		tokenType: tokenSqBraceClose,
+	},
+	{
+		condition: isString("="),
+		tokenType: tokenEqual,
 	},
 	{
 		condition: isAnyString([]string{"+", "-", "*", "/", "=", "!"}),

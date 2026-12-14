@@ -7,7 +7,8 @@ import (
 )
 
 func main() {
-	filename := "./testrunner/testrunner.go"
+	// filename := "./testrunner/testrunner.go"
+	filename := "./testrunner/fib.go"
 	// filename := "lexer.go"
 
 	fmt.Println("Reading: " + filename)
@@ -21,9 +22,9 @@ func main() {
 	reader := bufio.NewReader(file)
 
 	statements := runLexer(reader)
-	// printStatements(statements)
-	functions := runParser(statements)
-	printFunctions(functions)
+	assembly := runParser(statements)
+
+	writeAssemblyToFile("asm_test.txt", assembly, true)
 }
 
 func printStatements(statements []statement) {

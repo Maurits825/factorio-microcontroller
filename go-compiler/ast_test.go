@@ -72,7 +72,7 @@ func checkExprString(t *testing.T, exp string, expected int, fnMocks map[string]
 	r := parseNode(n, fnMocks, varMocks)
 
 	if r != expected {
-		t.Errorf("FAIL: expected %v, got %v %q", expected, r, exp)
+		t.Errorf("Expected %v, got %v %q", expected, r, exp)
 	}
 }
 
@@ -176,7 +176,7 @@ func TestAstFunc(t *testing.T) {
 		r := parseNode(n, fnMocks, map[string]int{})
 
 		if r != params.r {
-			t.Errorf("FAIL: expected %v, got %v %q", params.r, r, params.exp)
+			t.Errorf("Expected %v, got %v %q", params.r, r, params.exp)
 		}
 	}
 }
@@ -208,7 +208,40 @@ func TestAstVar(t *testing.T) {
 		r := parseNode(n, map[string]functionMock{}, varMocks)
 
 		if r != params.r {
-			t.Errorf("FAIL: expected %v, got %v %q", params.r, r, params.exp)
+			t.Errorf("Expected %v, got %v %q", params.r, r, params.exp)
 		}
 	}
 }
+
+func TestAstVarDefine(t *testing.T) {
+	testParams := []struct {
+		exp string
+		r   int
+	}{
+		{"i:=1\n", 1},
+		{"i:=1+2\n", 3},
+		{"i:=1+2*3\n", 7},
+	}
+
+	for _, params := range testParams {
+		statements := lexerString(params.exp)
+		p := initParser(statements)
+
+		n := createAst(p, tokenNewLine)
+
+		if n.operator.tokenType != tokenDefine {
+			t.Errorf("Expected define %q", params.exp)
+		}
+		if n.operands[0].t.value != "i" {
+			t.Errorf("Expected i %q", params.exp)
+		}
+
+		r := parseNode(*n.operands[1], map[string]functionMock{}, map[string]int{})
+
+		if r != params.r {
+			t.Errorf("Expected %v, got %v %q", params.r, r, params.exp)
+		}
+	}
+}
+
+//TODO test conditional?

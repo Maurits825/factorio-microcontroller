@@ -9,6 +9,7 @@ type node struct {
 	t *token
 }
 
+//TODO move stack to somewhere else?
 type stack[T any] []T
 
 func (s *stack[T]) push(v T) {
@@ -29,12 +30,27 @@ const emptyPrecedence = "None"
 
 var emptyToken = token{tokenType: tokenOperator, value: emptyPrecedence}
 
+//TODO improve this?
 var precedence = map[string]int{
 	emptyPrecedence: 0,
-	"+":             1,
-	"-":             1,
-	"*":             2,
-	"/":             2,
+
+	":=": 1,
+	"=":  1,
+
+	">":  2,
+	"<":  2,
+	"==": 2,
+	">=": 2,
+	"<=": 2,
+	"!=": 2,
+
+	"&&": 3,
+	"||": 3,
+
+	"+": 4,
+	"-": 4,
+	"*": 5,
+	"/": 5,
 }
 
 // TODO review this... this needs a operand count?
@@ -58,14 +74,20 @@ func createAst(p *parser, stopToken tokenType) node { //TODO this vs fn receiver
 
 	for {
 		switch p.currentToken.tokenType {
-		case tokenIntLiteral:
+		case tokenIntLiteral, tokenStrLiteral:
 			operands.push(node{t: p.currentToken})
-		case tokenIdentifier:
-			if f, exists := p.functions[p.currentToken.value]; exists {
+		case tokenIdentifier, tokenAsm:
+			if f, exists := p.functions[p.currentToken.value]; exists || p.currentToken.tokenType == tokenAsm {
 				//TODO assume proper syntax
+				argsCount := len(f.args)
+
+				//TODO how to handle/mock these fn
+				if p.currentToken.tokenType == tokenAsm {
+					argsCount = 2
+				}
+
 				p.currentToken.tokenType = tokenIdentifierFn
 				operators.push(*p.currentToken)
-				argsCount := len(f.args)
 
 				p.next()
 				p.expect(tokenParenOpen)
@@ -83,10 +105,14 @@ func createAst(p *parser, stopToken tokenType) node { //TODO this vs fn receiver
 			} else if _, exists := p.variables[p.currentToken.value]; exists {
 				p.currentToken.tokenType = tokenIdentifierVar
 				operands.push(node{t: p.currentToken})
+			} else if p.peek().tokenType == tokenDefine {
+				operands.push(node{t: p.currentToken})
+				//TODO should ast do this? when to we resolve the type?
+				p.variables[p.currentToken.value] = variable{name: p.currentToken.value, vtype: ""}
 			} else {
 				p.panicToken(fmt.Sprintf("undefined identifier %q", p.currentToken.value))
 			}
-		case tokenOperator:
+		case tokenOperator, tokenDefine, tokenComparisonOperator, tokenLogicalOperator:
 			if precedence[p.currentToken.value] > precedence[operators.peek().value] {
 				operators.push(*p.currentToken)
 			} else {
