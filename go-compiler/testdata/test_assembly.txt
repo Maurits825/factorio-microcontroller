@@ -1,0 +1,43 @@
+//random op codes, just for testing the compiler
+VAR a
+VAR var_b
+MOVLW 0xABCDEF
+MOVWF a
+
+CALL fib
+
+LABEL loop
+DECRF a
+WOUTF,2 a
+PULSE
+GOTO loop
+
+FN fib
+VAR input_n
+MOVLW 2
+// 2 > input_n
+LABEL fn_label
+GRTWF,1 input_n
+GOTO fn_label
+RETFW input_n
+END
+
+LABEL another_loop
+MOVLW 0b111111111111111111111011
+MOVWF var_b
+WOUTF,1 var_b
+GOTO another_loop
+
+FN another_fn
+PULSE
+RETLW 0b000000000000000000001100
+END
+
+CALL another_fn
+CALL foo
+
+FN foo
+VAR a
+ROLF,f a
+RET
+END

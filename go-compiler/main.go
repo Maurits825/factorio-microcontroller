@@ -7,6 +7,27 @@ import (
 )
 
 func main() {
+	// runCompiler()
+	runFactAsm()
+}
+
+func runFactAsm() {
+	filename := "asm_test.txt"
+	fmt.Println("Reading: " + filename)
+	file, err := os.Open(filename)
+	if err != nil {
+		panic(err)
+	}
+
+	defer file.Close()
+
+	scanner := bufio.NewScanner(file)
+
+	f := factAsm{}
+	f.assemble("fact_asm_bin_test.txt", scanner)
+}
+
+func runCompiler() {
 	// filename := "./testrunner/testrunner.go"
 	filename := "./testrunner/fib.go"
 	// filename := "lexer.go"
