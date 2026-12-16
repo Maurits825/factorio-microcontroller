@@ -124,7 +124,7 @@ func (f *factAsm) assemble(fileName string, scanner *bufio.Scanner) {
 
 		binLine := literal + instBin
 		binary[fn] = append(binary[fn], binLine)
-		fmt.Println("Line:", line, "- Binary: ", binLine)
+		// fmt.Println("Line:", line, "- Binary: ", binLine)
 	}
 
 	bin := make([]string, 0)

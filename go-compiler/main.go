@@ -7,7 +7,7 @@ import (
 )
 
 func main() {
-	// runCompiler()
+	runCompiler()
 	runFactAsm()
 }
 

@@ -134,6 +134,7 @@ type lexer struct {
 	currentValue     string
 	lineNumber       int
 	column           int
+	tokenCol         int
 }
 
 func runLexer(reader *bufio.Reader) []statement {
@@ -298,6 +299,7 @@ func (l *lexer) proccessChar(c1 string) {
 	case lexerStateSkip:
 		l.state = lexerStateReading
 	case lexerStateReading:
+		l.tokenCol = l.column
 		if c1 == " " || c1 == "\r" || c1 == "\t" {
 			return
 		}
@@ -397,7 +399,7 @@ func (l *lexer) proccessChar(c1 string) {
 }
 
 func (l *lexer) addToken(ttype tokenType, value string) {
-	t := token{tokenType: ttype, value: value, column: l.column}
+	t := token{tokenType: ttype, value: value, column: l.tokenCol}
 	l.currentStatement.tokens = append(l.currentStatement.tokens, t)
 }
 

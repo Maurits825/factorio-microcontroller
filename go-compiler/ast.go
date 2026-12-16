@@ -7,6 +7,8 @@ type node struct {
 	operands []*node
 
 	t *token
+
+	column int //col of the char in original statement
 }
 
 //TODO move stack to somewhere else?
@@ -53,7 +55,6 @@ var precedence = map[string]int{
 	"/": 5,
 }
 
-// TODO review this... this needs a operand count?
 func createNode(operands *stack[node], operators *stack[token], operandCount int) {
 	operator := operators.pop()
 	nodes := make([]*node, operandCount)
@@ -71,6 +72,8 @@ func createAst(p *parser, stopToken tokenType) node { //TODO this vs fn receiver
 	operators := stack[token]{emptyToken}
 	operands := stack[node]{}
 	parenLevel := 0
+
+	col := p.currentToken.column
 
 	for {
 		switch p.currentToken.tokenType {
@@ -166,5 +169,6 @@ func createAst(p *parser, stopToken tokenType) node { //TODO this vs fn receiver
 		createNode(&operands, &operators, 2) //TODO??? 2??
 	}
 
+	operands[0].column = col
 	return operands[0]
 }

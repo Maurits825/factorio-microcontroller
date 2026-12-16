@@ -58,7 +58,7 @@ func runParser(statements []statement) [][]assemblyLines { //TODO encase this ty
 	return assembly
 }
 
-// TODO where to put
+// TODO where to put -- move this
 func writeAssemblyToFile(fileName string, assembly [][]assemblyLines, addInfo bool) {
 	path := filepath.Join(fileName)
 	file, _ := os.Create(path)
@@ -72,13 +72,23 @@ func writeAssemblyToFile(fileName string, assembly [][]assemblyLines, addInfo bo
 			if addInfo {
 				s := assembly[i][j].statement
 				l := fmt.Sprintf("Line %d: %s", s.lineNumber, strings.TrimSpace(s.rawLine))
-				file.WriteString("//" + l + "\n")
+				file.WriteString("// --- " + l + " ---\n")
 			}
-			for l := range assembly[i][j].lines {
-				file.WriteString(assembly[i][j].lines[l] + "\n")
+			lastCol := 0
+			for k := range assembly[i][j].lines {
+				if addInfo {
+					col := max(assembly[i][j].columns[k]-2, 0)
+					if col != lastCol {
+						s := assembly[i][j].statement
+						l := strings.TrimSpace(s.rawLine)
+						file.WriteString("\n//" + l[:col] + "-->" + l[col:] + "\n")
+					}
+					lastCol = col
+				}
+				file.WriteString(assembly[i][j].lines[k] + "\n")
 			}
 			if addInfo {
-				file.WriteString("\n")
+				file.WriteString("\n\n")
 			}
 		}
 		file.WriteString("END\n") //TODO surely a better place, hack it in here for now
@@ -256,7 +266,7 @@ func createParsedNodes(f function, fnMap map[string]function) []parsedNode {
 		p.variables[f.args[i].name] = f.args[i]
 	}
 
-	//TODO BUG p.currentStatement is next statement, fix in appends()
+	//TODO BUG p.currentStatement is next statement, fix in appends() --> this still bugged???
 	for p.peek() != nil {
 		statement := p.currentStatement
 		switch p.currentToken.tokenType {

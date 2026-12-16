@@ -8,6 +8,7 @@ import (
 
 type assemblyLines struct {
 	lines     []string
+	columns   []int
 	statement *statement
 }
 
@@ -18,12 +19,14 @@ type assembler struct {
 	ifLabelId         int
 	scope             stack[tokenType]
 	ifLabels          stack[string]
+
+	currentCol int
 }
 
 func assembleParsedNodes(parsedNodes []parsedNode, f function) []assemblyLines {
 	asm := assembler{assemblyLines: make([]assemblyLines, len(parsedNodes)+1)}
 
-	asm.assemblyLines[0] = assemblyLines{lines: make([]string, 0), statement: &f.funcDeclaration}
+	asm.assemblyLines[0] = assemblyLines{lines: make([]string, 0), statement: &f.funcDeclaration, columns: make([]int, 0)}
 	asm.addAssemblyLine("FN " + f.name)
 	if len(f.args) != 0 {
 		for _, args := range f.args {
@@ -35,7 +38,8 @@ func assembleParsedNodes(parsedNodes []parsedNode, f function) []assemblyLines {
 	asm.assemblyLineIndex++
 
 	for _, parsedNode := range parsedNodes {
-		asm.assemblyLines[asm.assemblyLineIndex] = assemblyLines{lines: make([]string, 0), statement: parsedNode.statement}
+		asm.currentCol = parsedNode.n.column
+		asm.assemblyLines[asm.assemblyLineIndex] = assemblyLines{lines: make([]string, 0), statement: parsedNode.statement, columns: make([]int, 0)}
 
 		n := &parsedNode.n
 
@@ -116,11 +120,10 @@ func assembleParsedNodes(parsedNodes []parsedNode, f function) []assemblyLines {
 		asm.assemblyLineIndex++
 	}
 
-	asm.printAssemblyInfo()
+	//asm.printAssemblyInfo()
 	return asm.assemblyLines
 }
 
-// todo this should ouput node value to W?
 func (asm *assembler) resolveNode(n *node) string {
 	opVar := make([]string, len(n.operands))
 	opType := make([]string, len(n.operands))
@@ -139,6 +142,13 @@ func (asm *assembler) resolveNode(n *node) string {
 				panic("unexpected token type, not VAR/LITERAL") //TODO
 			}
 		}
+	}
+
+	if n.operands != nil {
+		asm.currentCol = n.operands[0].column
+	}
+	if n.operator != nil {
+		asm.currentCol = n.operator.column
 	}
 
 	//special case like "a := 3" or "if n <= 1" (node has just a token), we just store in W
@@ -172,7 +182,6 @@ func (asm *assembler) resolveNode(n *node) string {
 		for i := range opVar {
 			asm.addAssemblyLine("MOV" + opType[i] + "W " + opVar[i])
 			asm.addAssemblyLine("MOVWF " + strconv.Itoa(asm.varOffset+1))
-			// asm.varOffset++
 		}
 
 		asm.addAssemblyLine("CALL " + n.operator.value)
@@ -183,11 +192,12 @@ func (asm *assembler) resolveNode(n *node) string {
 		return varName
 	}
 
-	return "" //TODO check something?
+	panic("TODO we shouldnt be here???")
 }
 
 func (asm *assembler) addAssemblyLine(l string) {
 	asm.assemblyLines[asm.assemblyLineIndex].lines = append(asm.assemblyLines[asm.assemblyLineIndex].lines, l)
+	asm.assemblyLines[asm.assemblyLineIndex].columns = append(asm.assemblyLines[asm.assemblyLineIndex].columns, asm.currentCol)
 }
 
 func (asm *assembler) printAssemblyInfo() {
@@ -201,5 +211,4 @@ func (asm *assembler) printAssemblyInfo() {
 
 		fmt.Println("")
 	}
-
 }
