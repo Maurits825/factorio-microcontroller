@@ -155,6 +155,7 @@ func (f *factAsm) assemble(fileName string, scanner *bufio.Scanner) {
 	}
 
 	writeFactAsmBin(fileName, bin)
+	fmt.Println("Assembler done:", fileName)
 }
 
 func writeFactAsmBin(fileName string, bin []string) {

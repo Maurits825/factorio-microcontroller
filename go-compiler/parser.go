@@ -48,8 +48,6 @@ func initParser(statements []statement) *parser {
 }
 
 func runParser(statements []statement) [][]assemblyLines { //TODO encase this type maybe? with other data?
-	fmt.Println("Running parser")
-
 	p := initParser(statements)
 
 	funcs := p.parseFuncDeclarations()
@@ -58,7 +56,7 @@ func runParser(statements []statement) [][]assemblyLines { //TODO encase this ty
 	return assembly
 }
 
-// TODO where to put -- move this
+// TODO where to put -- move this todo
 func writeAssemblyToFile(fileName string, assembly [][]assemblyLines, addInfo bool) {
 	path := filepath.Join(fileName)
 	file, _ := os.Create(path)
@@ -266,7 +264,7 @@ func createParsedNodes(f function, fnMap map[string]function) []parsedNode {
 		p.variables[f.args[i].name] = f.args[i]
 	}
 
-	//TODO BUG p.currentStatement is next statement, fix in appends() --> this still bugged???
+	//TODO BUG p.currentStatement is next statement, fix in appends() --> this still bugged??? todo
 	for p.peek() != nil {
 		statement := p.currentStatement
 		switch p.currentToken.tokenType {

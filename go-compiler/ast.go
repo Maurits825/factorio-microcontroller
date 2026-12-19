@@ -1,6 +1,9 @@
 package main
 
-import "fmt"
+import (
+	"fmt"
+	"slices"
+)
 
 type node struct {
 	operator *token
@@ -11,7 +14,7 @@ type node struct {
 	column int //col of the char in original statement
 }
 
-//TODO move stack to somewhere else?
+// TODO move stack to somewhere else?
 type stack[T any] []T
 
 func (s *stack[T]) push(v T) {
@@ -28,11 +31,15 @@ func (s stack[T]) peek() T {
 	return s[len(s)-1]
 }
 
+func (s stack[T]) clone() stack[T] {
+	return stack[T](slices.Clone(s))
+}
+
 const emptyPrecedence = "None"
 
 var emptyToken = token{tokenType: tokenOperator, value: emptyPrecedence}
 
-//TODO improve this?
+// TODO improve this?
 var precedence = map[string]int{
 	emptyPrecedence: 0,
 
